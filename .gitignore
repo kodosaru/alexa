@@ -1,0 +1,14 @@
+# Visual Studio and Python local files
+.vs/
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Local credentials and environment files
+credentials.json
+.env
+.env.*
+
+# Local download
+OneDrive_1_12-9-2026.zip
