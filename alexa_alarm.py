@@ -5,6 +5,7 @@ Usage:
   py alexa_alarm.py alarms [--device NAME]
   py alexa_alarm.py set --device NAME --time "6:30 AM" [--date 2026-12-10]
   py alexa_alarm.py delete --id NOTIFICATION_ID
+  py alexa_alarm.py delete-all --device NAME [--yes]
 
 First run `amazon-echo login` once to sign in; credentials are kept in
 ~/.config/amazon-echo/credentials.json
@@ -44,6 +45,18 @@ def show(obj):
     return {k: str(v) for k, v in data.items() if not k.startswith("_")}
 
 
+def print_alarm(alarm, device_name):
+    print(f"Device: {device_name}")
+    print(f"Time:   {alarm.when.strftime('%Y-%m-%d %I:%M %p %z').strip() if alarm.when else 'Unknown'}")
+    print(f"Status: {alarm.status}")
+    print(f"Repeat: {alarm.recurrence or 'None'}")
+    if alarm.label:
+        print(f"Label:  {alarm.label}")
+    if alarm.sound:
+        print(f"Sound:  {alarm.sound}")
+    print(f"ID:     {alarm.id}\n")
+
+
 async def main():
     p = argparse.ArgumentParser()
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -52,6 +65,9 @@ async def main():
     s = sub.add_parser("set"); s.add_argument("--device", required=True)
     s.add_argument("--time", required=True); s.add_argument("--date")
     d = sub.add_parser("delete"); d.add_argument("--id", required=True)
+    bulk = sub.add_parser("delete-all", help="delete all alarms on one device")
+    bulk.add_argument("--device", required=True)
+    bulk.add_argument("--yes", action="store_true", help="skip the confirmation prompt")
     args = p.parse_args()
 
     if not CRED.exists():
@@ -74,15 +90,7 @@ async def main():
             if not alarms:
                 print("No alarms found.")
             for n in alarms:
-                print(f"Device: {names.get(n.device_serial) or n.device_serial}")
-                print(f"Time:   {n.when.strftime('%Y-%m-%d %I:%M %p %z').strip() if n.when else 'Unknown'}")
-                print(f"Status: {n.status}")
-                print(f"Repeat: {n.recurrence or 'None'}")
-                if n.label:
-                    print(f"Label:  {n.label}")
-                if n.sound:
-                    print(f"Sound:  {n.sound}")
-                print(f"ID:     {n.id}\n")
+                print_alarm(n, names.get(n.device_serial) or n.device_serial)
 
         elif args.cmd == "set":
             dev = find_device(devices, args.device)
@@ -92,8 +100,8 @@ async def main():
                 result = await client.create_alarm(dev, at)
             except TypeError as e:
                 sys.exit(f"create_alarm signature differs in your library version: {params}\n{e}")
-            print(f"Alarm set on {dev.name} for {at:%a %b %d %I:%M %p}")
-            print(json.dumps(show(result), indent=2) if result else "")
+            print("Alarm set:")
+            print_alarm(result, dev.name)
 
         elif args.cmd == "delete":
             items = await client.get_notifications()
@@ -103,4 +111,28 @@ async def main():
             await client.delete_notification(target)
             print("Alarm deleted.")
 
-asyncio.run(main())
+        elif args.cmd == "delete-all":
+            if not args.device.strip():
+                sys.exit("Device name cannot be empty.")
+            dev = find_device(devices, args.device)
+            items = await client.get_notifications()
+            alarms = [n for n in items if n.kind in ("alarm", "music_alarm")
+                      and n.device_serial == dev.serial]
+            if not alarms:
+                print(f"No alarms found on {dev.name}.")
+                return
+            if not args.yes:
+                try:
+                    answer = input(f"Delete {len(alarms)} alarm(s) on {dev.name}? Type yes to confirm: ")
+                except EOFError:
+                    sys.exit("Confirmation unavailable; no alarms deleted. Use --yes to confirm non-interactively.")
+                if answer.strip().lower() != "yes":
+                    print("Cancelled; no alarms deleted.")
+                    return
+            for alarm in alarms:
+                await client.delete_notification(alarm)
+                print(f"Deleted alarm: {alarm.id}", flush=True)
+            print(f"Deleted {len(alarms)} alarm(s) on {dev.name}.")
+
+if __name__ == "__main__":
+    asyncio.run(main())

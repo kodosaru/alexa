@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Run: bash AlexaAlarm.sh devices
 # Or source this file to use the Get-AlexaDevice, Get-AlexaAlarm,
-# Set-AlexaAlarm, and Remove-AlexaAlarm functions in your shell.
+# Set-AlexaAlarm, Remove-AlexaAlarm, and Remove-AlexaDeviceAlarms functions.
 # Set ALEXA_PYTHON to select a Python interpreter with python-amazon-echo installed.
 
 _alexa_script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
@@ -61,6 +61,16 @@ Remove-AlexaAlarm() {
         return 2
     fi
     _alexa_run delete --id "$1"
+}
+
+Remove-AlexaDeviceAlarms() {
+    if (( $# < 1 || $# > 2 )) || [[ $# -eq 2 && $2 != --yes ]]; then
+        printf 'Usage: Remove-AlexaDeviceAlarms device [--yes]\n' >&2
+        return 2
+    fi
+    local device=$1
+    shift
+    _alexa_run delete-all --device "$device" "$@"
 }
 
 if [[ ${BASH_SOURCE[0]} == "$0" ]]; then

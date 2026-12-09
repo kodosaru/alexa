@@ -20,6 +20,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="alexa_alarm.py" />
+    <Compile Include="test_alexa_alarm.py" />
     <None Include="AlexaAlarm.psm1" />
   </ItemGroup>
   <ItemGroup>

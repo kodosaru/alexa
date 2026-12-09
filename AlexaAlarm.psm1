@@ -24,4 +24,10 @@ function Remove-AlexaAlarm {
     py $script:Py delete --id $Id
 }
 
-Export-ModuleMember -Function Get-AlexaDevice, Get-AlexaAlarm, Set-AlexaAlarm, Remove-AlexaAlarm
+function Remove-AlexaDeviceAlarms {
+    param([Parameter(Mandatory)][string]$Device, [switch]$Yes)
+    if ($Yes) { py $script:Py delete-all --device $Device --yes }
+    else      { py $script:Py delete-all --device $Device }
+}
+
+Export-ModuleMember -Function Get-AlexaDevice, Get-AlexaAlarm, Set-AlexaAlarm, Remove-AlexaAlarm, Remove-AlexaDeviceAlarms
