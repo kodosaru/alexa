@@ -68,14 +68,21 @@ async def main():
         elif args.cmd == "alarms":
             items = await client.get_notifications()
             serial = find_device(devices, args.device).serial if args.device else None
-            for n in items:
-                info = show(n)
-                text = json.dumps(info).lower()
-                if "alarm" not in text:
-                    continue
-                if serial and serial.lower() not in text:
-                    continue
-                print(json.dumps(info, indent=2))
+            names = {dev.serial: dev.name for dev in devices}
+            alarms = [n for n in items if n.kind in ("alarm", "music_alarm")
+                      and (serial is None or n.device_serial == serial)]
+            if not alarms:
+                print("No alarms found.")
+            for n in alarms:
+                print(f"Device: {names.get(n.device_serial) or n.device_serial}")
+                print(f"Time:   {n.when.strftime('%Y-%m-%d %I:%M %p %z').strip() if n.when else 'Unknown'}")
+                print(f"Status: {n.status}")
+                print(f"Repeat: {n.recurrence or 'None'}")
+                if n.label:
+                    print(f"Label:  {n.label}")
+                if n.sound:
+                    print(f"Sound:  {n.sound}")
+                print(f"ID:     {n.id}\n")
 
         elif args.cmd == "set":
             dev = find_device(devices, args.device)
